@@ -1,0 +1,1635 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>凸透镜成像规律 · 光具座实验台</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231d4e57'/%3E%3Cellipse cx='16' cy='16' rx='5' ry='12' fill='%23eaf7f6'/%3E%3C/svg%3E">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://fastly.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://fastly.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+<style>
+:root{
+  --paper:#f4efe5; --ink:#17191c; --sub:#5d5a54; --tri:#9a958b;
+  --line:rgba(23,25,28,.09); --teal:#1d4e57; --gold:#b8892f;
+  --red:#c9472f; --blue:#2f63ad; --green:#2f8763;
+  --amber:#a96d16; --purple:#6b4aa6;
+  --serif:"Songti SC","STSong","Noto Serif SC",serif;
+  --sans:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  --ease:cubic-bezier(.2,.8,.2,1);
+  --glass-shadow:0 1px 0 rgba(255,255,255,.6) inset, 0 18px 50px -18px rgba(60,45,20,.28), 0 2px 8px rgba(60,45,20,.06);
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;}
+body{
+  font-family:var(--sans); color:var(--ink);
+  background:radial-gradient(120% 90% at 50% 10%, #fbf8f1 0%, #f1ebdf 55%, #e4dccb 100%);
+  overflow:hidden; -webkit-font-smoothing:antialiased;
+}
+button{font-family:var(--sans); cursor:pointer; border:none; background:none; color:inherit;}
+canvas{display:block;}
+#stage{position:fixed; inset:0; overflow:hidden;}
+#app{position:absolute; inset:0;}
+#app canvas{position:absolute; inset:0;}
+#labelLayer{position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:5;}
+.lab{
+  position:absolute; white-space:nowrap; transform:translate(-50%,-100%);
+  font-family:var(--serif); font-size:13px; font-weight:600; letter-spacing:.08em;
+  color:var(--ink); background:rgba(252,249,242,.82); border:1px solid rgba(255,255,255,.7);
+  padding:3px 9px; border-radius:9px; box-shadow:0 4px 14px -6px rgba(60,45,20,.3);
+  transition:opacity .25s;
+}
+.lab.fmark{font-family:var(--serif); color:var(--teal); background:rgba(252,249,242,.7); padding:2px 7px; font-size:12.5px;}
+.lab.ghost{color:var(--purple); border-color:rgba(107,74,166,.35);}
+.glass{
+  background:rgba(252,249,242,.74);
+  backdrop-filter:blur(18px) saturate(1.25); -webkit-backdrop-filter:blur(18px) saturate(1.25);
+  border:1px solid rgba(255,255,255,.7); border-radius:18px; box-shadow:var(--glass-shadow);
+}
+/* 标题 */
+#titleBlock{position:fixed; left:28px; top:22px; z-index:20;}
+#titleBlock .eyebrow{font-size:10.5px; letter-spacing:.22em; color:var(--tri); font-weight:600;}
+#titleBlock h1{font-family:var(--serif); font-size:30px; font-weight:700; letter-spacing:.06em; margin:6px 0 5px;}
+#titleBlock .sub{font-size:13px; color:var(--sub);}
+/* 读数面板 */
+#readout{position:fixed; left:28px; top:132px; width:270px; z-index:20; padding:16px 18px 14px;}
+.ro-row{display:flex;}
+.ro-cell{flex:1; text-align:center;}
+.ro-cell .k{font-size:11px; color:var(--sub); letter-spacing:.14em;}
+.ro-cell .n{font-size:28px; font-weight:600; font-variant-numeric:tabular-nums; line-height:1.25; margin-top:2px;}
+.ro-cell .u{font-size:11px; color:var(--tri); margin-left:2px; font-weight:400;}
+#uNum{color:var(--amber);} #vNum{color:var(--blue);} #mNum{color:var(--ink);}
+.ro-sep{height:1px; background:var(--line); margin:12px 0 11px;}
+#natureTags{display:flex; gap:7px;}
+.ntag{
+  flex:1; text-align:center; font-family:var(--serif); font-size:15px; font-weight:600; letter-spacing:.12em;
+  color:var(--teal); background:rgba(29,78,87,.08); border-radius:10px; padding:6px 0;
+  transform-origin:center; backface-visibility:hidden;
+}
+.ntag.gray{color:var(--sub); background:rgba(23,25,28,.07);}
+#usage{font-size:12.5px; color:var(--sub); line-height:1.7; margin-top:10px;}
+#usage b{color:var(--ink); font-weight:600;}
+/* 状态胶囊 */
+#statusPill{
+  position:fixed; top:24px; left:50%; transform:translateX(-50%); z-index:20;
+  display:flex; align-items:center; gap:9px; padding:9px 18px; border-radius:999px;
+  font-size:13.5px; color:var(--ink);
+}
+#statusDot{width:8px; height:8px; border-radius:50%; background:var(--tri); flex:none; position:relative;}
+#statusDot.green{background:var(--green);}
+#statusDot.green::after{content:""; position:absolute; inset:0; border-radius:50%; border:1.5px solid rgba(47,135,99,.45); animation:breathe 1.8s var(--ease) infinite;}
+@keyframes breathe{0%{transform:scale(1); opacity:.9;} 70%{transform:scale(1.9); opacity:0;} 100%{opacity:0;}}
+#statusPill.warn{color:var(--red);} #statusPill.warn #statusDot{background:var(--red);}
+/* 小窗 */
+#miniWin{position:fixed; right:392px; top:22px; z-index:20; width:224px; padding:12px 12px 11px;}
+#miniWin .t{font-size:12px; color:var(--sub); letter-spacing:.1em; margin-bottom:8px;}
+#miniCanvas{width:188px; height:150px; border-radius:10px; margin:0 auto; border:1px solid var(--line);}
+/* 右栏 */
+#rightPanel{position:fixed; right:22px; top:22px; bottom:22px; width:350px; z-index:20; display:flex; flex-direction:column; overflow:hidden;}
+#diagramBox{height:230px; flex:none; padding:14px 16px 10px; position:relative; border-bottom:1px solid var(--line);}
+#diagramBox .dt{font-family:var(--serif); font-size:16px; font-weight:700; letter-spacing:.08em;}
+#diagramBox .ds{font-size:11px; color:var(--tri); margin-left:8px; font-family:var(--sans);}
+#enlargeBtn{position:absolute; right:14px; top:12px; width:30px; height:30px; border-radius:9px; font-size:15px; color:var(--sub); border:1px solid var(--line);}
+#enlargeBtn:hover{background:rgba(23,25,28,.05);}
+#rayCanvas{width:100%; height:168px; margin-top:6px;}
+#diagramBox.big{position:fixed; left:28px; top:22px; right:394px; bottom:176px; height:auto; z-index:30; border-radius:18px; animation:bigIn .45s var(--ease);}
+#diagramBox.big #rayCanvas{height:calc(100% - 46px);}
+@keyframes bigIn{from{transform:scale(.96); opacity:0;} to{transform:scale(1); opacity:1;}}
+#tabs{display:flex; flex:none; padding:10px 14px 0; gap:8px;}
+.tab{flex:1; padding:9px 0; text-align:center; font-size:13.5px; border-radius:11px; color:var(--sub); letter-spacing:.06em;}
+.tab.on{background:var(--ink); color:#fff;}
+#tabBody{flex:1; overflow-y:auto; padding:14px 16px 16px; position:relative;}
+.tabPane{display:none;}
+.tabPane.on{display:block; animation:paneIn .45s var(--ease);}
+@keyframes paneIn{from{opacity:0; transform:translateY(10px);} to{opacity:1; transform:translateY(0);}}
+/* 随堂题 */
+#quizNav{display:flex; align-items:center; gap:8px; margin-bottom:12px;}
+.qno{width:28px; height:28px; border-radius:50%; border:1px solid var(--line); font-size:13px; color:var(--sub); display:flex; align-items:center; justify-content:center; transition:all .3s var(--ease);}
+.qno.on{background:var(--ink); color:#fff; transform:scale(1.08); border-color:var(--ink);}
+.qno.done{background:var(--green); color:#fff; border-color:var(--green);}
+#quizCount{margin-left:auto; font-size:12px; color:var(--tri);}
+#qStem{font-family:var(--serif); font-size:17px; line-height:1.65; margin-bottom:12px;}
+.opt{
+  display:flex; align-items:center; gap:10px; background:#fff; border:1px solid var(--line);
+  border-radius:12px; padding:11px 13px; margin-bottom:9px; font-size:13.5px; width:100%; text-align:left;
+  animation:optIn .4s var(--ease) backwards;
+}
+.opt:nth-child(1){animation-delay:.00s;} .opt:nth-child(2){animation-delay:.06s;} .opt:nth-child(3){animation-delay:.12s;} .opt:nth-child(4){animation-delay:.18s;}
+@keyframes optIn{from{opacity:0; transform:translateX(-14px);} to{opacity:1; transform:translateX(0);}}
+.opt:hover{transform:translateX(3px);}
+.opt .ab{width:22px; height:22px; border-radius:50%; border:1px solid rgba(23,25,28,.25); font-size:12px; display:flex; align-items:center; justify-content:center; flex:none; color:var(--sub);}
+.opt.correct{background:rgba(47,135,99,.12); border-color:var(--green);} .opt.correct .ab{background:var(--green); color:#fff; border-color:var(--green);}
+.opt.wrong{background:rgba(201,71,47,.1); border-color:var(--red); animation:shake .4s;} .opt.wrong .ab{background:var(--red); color:#fff; border-color:var(--red);}
+@keyframes shake{0%,100%{transform:translateX(0);} 25%{transform:translateX(-6px);} 75%{transform:translateX(6px);}}
+#qAnalysis{overflow:hidden; max-height:0; transition:max-height .6s var(--ease);}
+#qAnalysis .inner{font-size:13px; color:var(--sub); line-height:1.75; padding:4px 2px 12px;}
+#demoBtn{position:relative; overflow:hidden; background:var(--ink); color:#fff; border-radius:11px; padding:10px 16px; font-size:13px;}
+#demoBtn::after{content:""; position:absolute; top:0; bottom:0; width:34px; background:linear-gradient(90deg,transparent,rgba(255,255,255,.45),transparent); animation:shine 2.4s infinite;}
+@keyframes shine{0%{left:-40px;} 55%,100%{left:110%;}}
+/* 实验记录 */
+#recBtns{display:flex; gap:9px; margin-bottom:12px;}
+#recAdd{background:var(--ink); color:#fff; border-radius:10px; padding:9px 16px; font-size:13px;}
+#recClear{border:1px solid var(--line); border-radius:10px; padding:9px 14px; font-size:13px; color:var(--sub);}
+#recTable{width:100%; border-collapse:collapse; table-layout:fixed; font-size:12.5px;}
+#recTable th,#recTable td{border:1px solid var(--line); padding:7px 4px; text-align:center;}
+#recTable th{background:rgba(23,25,28,.04); font-weight:600; color:var(--sub); font-size:12px;}
+#recEmpty{color:var(--tri); font-size:13px; text-align:center; padding:30px 10px; line-height:1.8;}
+tr.recNew td{animation:recFade .8s var(--ease);}
+@keyframes recFade{from{background:rgba(184,137,47,.22);} to{background:transparent;}}
+/* 口诀 */
+.mcard{background:rgba(29,78,87,.06); border:1px solid var(--line); border-radius:14px; padding:15px 16px; margin-bottom:11px;}
+.mcard .big{font-family:var(--serif); font-size:18px; font-weight:700; letter-spacing:.06em;}
+.mcard .desc{font-size:12.5px; color:var(--sub); margin-top:7px; line-height:1.7;}
+/* 底部控制台 */
+#console{position:fixed; left:28px; right:394px; bottom:22px; z-index:20; padding:16px 20px 15px;}
+#trackWrap{position:relative; padding:0 2px; margin-bottom:18px;}
+#trackBar{position:relative; height:10px; border-radius:999px; overflow:hidden; display:flex;}
+.seg{height:100%; transition:width .6s var(--ease); position:relative;}
+.seg.purple{background:linear-gradient(90deg,#c9b8e6,#b7a1dc);}
+.seg.teal{background:linear-gradient(90deg,#9cc7c9,#79b0b4);}
+.seg.gold{background:linear-gradient(90deg,#e9cc8f,#dcb468);}
+#trackKnob{position:absolute; top:50%; width:24px; height:24px; border-radius:50%; background:#fff; border:1.5px solid var(--ink); transform:translate(-50%,-50%); display:flex; align-items:center; justify-content:center; z-index:3; cursor:grab;}
+#trackKnob .flame{width:8px; height:8px; border-radius:50% 50% 50% 0; background:#e07a26; animation:flick 1.3s infinite alternate var(--ease);}
+@keyframes flick{from{transform:scale(.85) rotate(-4deg);} to{transform:scale(1.1) rotate(4deg);}}
+.fmark-line{position:absolute; top:-3px; width:1.5px; height:16px; background:var(--ink); z-index:2; transition:left .6s var(--ease);}
+.fmark-line span{position:absolute; top:-17px; left:50%; transform:translateX(-50%); font-family:var(--serif); font-size:12px; color:var(--ink);}
+#segNames{position:relative; height:16px; margin-top:9px;}
+.sname{position:absolute; top:0; transform:translateX(-50%); font-size:12px; color:var(--sub); transition:all .6s var(--ease); white-space:nowrap;}
+.sname.short{display:none;}
+#btnRow{display:flex; gap:10px; align-items:center; flex-wrap:wrap;}
+.capsule{border-radius:999px; padding:10px 18px; font-size:13.5px; border:1px solid var(--line); color:var(--sub); background:rgba(255,255,255,.5); transition:all .25s var(--ease);}
+.capsule.ink{background:var(--ink); color:#fff; border-color:var(--ink);}
+.capsule.tealOn{background:var(--teal); color:#fff; border-color:var(--teal);}
+.segSwitch{display:flex; border:1px solid var(--line); border-radius:999px; overflow:hidden; background:rgba(255,255,255,.5);}
+.segSwitch button{padding:10px 16px; font-size:13.5px; color:var(--sub);}
+.segSwitch button.on{background:var(--ink); color:#fff;}
+/* 视角胶囊 */
+#viewCaps{position:fixed; right:394px; bottom:150px; z-index:20; display:flex; gap:10px;}
+.vcap{border-radius:999px; padding:9px 17px; font-size:13px; border:1px solid var(--line); background:rgba(252,249,242,.78); backdrop-filter:blur(12px); color:var(--sub);}
+.vcap.on{background:var(--teal); color:#fff; border-color:var(--teal);}
+/* 光屏一侧压暗 */
+#sideOverlay{position:fixed; inset:0; z-index:8; pointer-events:none; opacity:0; transition:opacity .6s var(--ease);}
+#toast{position:fixed; left:50%; bottom:150px; transform:translateX(-50%) translateY(10px); z-index:40; background:rgba(23,25,28,.9); color:#fff; font-size:13.5px; padding:11px 20px; border-radius:12px; opacity:0; transition:all .35s var(--ease); pointer-events:none; max-width:80vw;}
+#toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+.fade-in{opacity:0; transform:translateY(14px); transition:opacity .9s var(--ease), transform .9s var(--ease);}
+.fade-in.ready{opacity:1; transform:translateY(0);}
+@media (max-width:860px){
+  body{overflow-x:hidden; overflow-y:auto;}
+  #stage{position:relative; height:62vh;}
+  #titleBlock{position:absolute; left:14px; top:14px;}
+  #titleBlock .eyebrow,#titleBlock .sub{display:none;}
+  #titleBlock h1{font-size:22px;}
+  #statusPill{position:absolute; top:auto; bottom:14px; left:50%; transform:translateX(-50%);}
+  #viewCaps{position:absolute; right:12px; bottom:54px;}
+  #readout{position:relative; width:auto; left:auto; top:auto; margin:12px;}
+  #console{position:relative; width:auto; left:auto; right:auto; bottom:auto; margin:12px;}
+  #rightPanel{position:relative; width:auto; right:auto; top:auto; bottom:auto; margin:12px; height:auto; overflow:visible;}
+  #miniWin{display:none;}
+  #diagramBox{height:auto;}
+  #rayCanvas{height:200px;}
+  #tabBody{overflow:visible;}
+  .sname.full{display:none;} .sname.short{display:block;}
+  #sideOverlay{display:none;}
+}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="app"></div>
+  <div id="labelLayer">
+    <div class="lab" id="labCandle">蜡烛</div>
+    <div class="lab" id="labLens">凸透镜</div>
+    <div class="lab" id="labScreen">光屏</div>
+    <div class="lab fmark" id="labF1">F</div>
+    <div class="lab fmark" id="labF2">2F</div>
+    <div class="lab fmark" id="labF3">F</div>
+    <div class="lab fmark" id="labF4">2F</div>
+    <div class="lab ghost" id="labGhost">虚像</div>
+  </div>
+</div>
+
+<div id="titleBlock" class="fade-in">
+  <div class="eyebrow">PHYSICS · GRADE 8 · 5.3</div>
+  <h1>凸透镜成像规律</h1>
+  <div class="sub">光具座探究实验 · 拖动蜡烛和光屏</div>
+</div>
+
+<div id="readout" class="glass fade-in">
+  <div class="ro-row">
+    <div class="ro-cell"><div class="k">物距 u</div><div><span class="n" id="uNum">25.0</span><span class="u">cm</span></div></div>
+    <div class="ro-cell"><div class="k">像距 v</div><div><span class="n" id="vNum">16.7</span><span class="u">cm</span></div></div>
+    <div class="ro-cell"><div class="k">放大率</div><div><span class="n" id="mNum">0.67</span></div></div>
+  </div>
+  <div class="ro-sep"></div>
+  <div id="natureTags"><div class="ntag">倒立</div><div class="ntag">缩小</div><div class="ntag">实像</div></div>
+  <div id="usage"></div>
+</div>
+
+<div id="statusPill" class="glass fade-in"><span id="statusDot"></span><span id="statusText">光屏上：清晰的像</span></div>
+
+<div id="miniWin" class="glass fade-in">
+  <div class="t">光屏上看到的</div>
+  <canvas id="miniCanvas" width="188" height="150"></canvas>
+</div>
+
+<div id="rightPanel" class="glass fade-in">
+  <div id="diagramBox">
+    <span class="dt">光路图</span><span class="ds">课本画法 · 可拖动</span>
+    <button id="enlargeBtn">⤢</button>
+    <canvas id="rayCanvas"></canvas>
+  </div>
+  <div id="tabs">
+    <button class="tab on" data-tab="quiz">随堂题</button>
+    <button class="tab" data-tab="rec">实验记录</button>
+    <button class="tab" data-tab="mne">口诀</button>
+  </div>
+  <div id="tabBody">
+    <div class="tabPane on" id="tabQuiz">
+      <div id="quizNav"></div>
+      <div id="qStem"></div>
+      <div id="qOpts"></div>
+      <div id="qAnalysis"><div class="inner" id="qAnaInner"></div>
+        <div style="text-align:right;"><button id="demoBtn">在实验台上演示</button></div>
+      </div>
+    </div>
+    <div class="tabPane" id="tabRec">
+      <div id="recBtns"><button id="recAdd">记录这一组</button><button id="recClear">清空</button></div>
+      <table id="recTable"><thead><tr><th style="width:12%">次</th><th style="width:16%">f</th><th style="width:18%">u</th><th style="width:18%">v</th><th style="width:36%">像的性质</th></tr></thead><tbody></tbody></table>
+      <div id="recEmpty">光屏上找到清晰的像，再点“记录这一组”</div>
+    </div>
+    <div class="tabPane" id="tabMne">
+      <div class="mcard"><div class="big">一倍焦距分虚实</div><div class="desc">u > f 成实像；u < f 成虚像</div></div>
+      <div class="mcard"><div class="big">二倍焦距分大小</div><div class="desc">u > 2f 缩小；f < u < 2f 放大</div></div>
+      <div class="mcard"><div class="big">物近像远像变大</div><div class="desc">成实像时，蜡烛靠近透镜，像和光屏都往远处走，像越来越大</div></div>
+    </div>
+  </div>
+</div>
+
+<div id="console" class="glass fade-in">
+  <div id="trackWrap">
+    <div id="trackBar">
+      <div class="seg purple" data-seg="0"></div>
+      <div class="seg teal" data-seg="1"></div>
+      <div class="seg gold" data-seg="2"></div>
+    </div>
+    <div class="fmark-line" id="fLine"><span>f</span></div>
+    <div class="fmark-line" id="f2Line"><span>2f</span></div>
+    <div id="trackKnob"><div class="flame"></div></div>
+    <div id="segNames">
+      <span class="sname full" data-name="0">放大镜 · 虚像</span>
+      <span class="sname short" data-name="0">放大镜</span>
+      <span class="sname full" data-name="1">投影仪 · 放大</span>
+      <span class="sname short" data-name="1">投影仪</span>
+      <span class="sname full" data-name="2">照相机 · 缩小</span>
+      <span class="sname short" data-name="2">照相机</span>
+    </div>
+  </div>
+  <div id="btnRow">
+    <button class="capsule ink" id="btnAuto">自动找像</button>
+    <div class="segSwitch" id="fSwitch"><button data-f="10" class="on">f 10 cm</button><button data-f="15">f 15 cm</button></div>
+    <button class="capsule tealOn" id="btnRays">光线</button>
+    <button class="capsule" id="btnBaffle">挡住上半个透镜</button>
+    <button class="capsule" id="btnBurn">蜡烛烧短</button>
+  </div>
+</div>
+
+<div id="viewCaps" class="fade-in">
+  <button class="vcap on" id="capFront">实验台</button>
+  <button class="vcap" id="capSide">从光屏一侧看</button>
+</div>
+
+<div id="sideOverlay"></div>
+<div id="toast"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+/* ================= 常量与状态 ================= */
+const AX = 14, D = 8;
+const FRONT_POS = new THREE.Vector3(-70,44,112), FRONT_TGT = new THREE.Vector3(8,6,0);
+const SIDE_POS = new THREE.Vector3(24,14.3,0.01), SIDE_TGT = new THREE.Vector3(-40,14,0);
+const state = {
+  f:10, pC:25, pS:66.6667,
+  waxLen:7.6, waxTarget:7.6,
+  baffle:0, baffleTarget:0,
+  raysOn:true, view:'front',
+  rayProgress:0, rayGrowStart:0, rayGrowDur:900, growing:false,
+  dashPending:false
+};
+let ph = calcPhysics();
+function calcPhysics(){
+  const u = 50 - state.pC;
+  const atF = Math.abs(u-state.f) < 0.05;
+  let v=0, m=0, virtual=false;
+  if(!atF){ v = u*state.f/(u-state.f); m = Math.abs(v/u); virtual = u < state.f; }
+  return {u, v, m, atF, virtual, equal:Math.abs(u-2*state.f)<0.3,
+          xC:state.pC-50, xS:state.pS-50};
+}
+function refreshPhysics(){ ph = calcPhysics(); }
+
+/* ================= 缓动与补间 ================= */
+function easeInOutCubic(t){ return t<.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2; }
+function easeOutCubic(t){ return 1-Math.pow(1-t,3); }
+const tweens = [];
+function addTween(o){
+  o.t0 = performance.now() + (o.delay||0);
+  o.dur = o.dur||800; o.ease = o.ease||easeInOutCubic;
+  tweens.push(o); return o;
+}
+function runTweens(now){
+  for(let i=tweens.length-1;i>=0;i--){
+    const tw=tweens[i];
+    if(now<tw.t0) continue;
+    let t = Math.min(1,(now-tw.t0)/tw.dur);
+    tw.onUpdate && tw.onUpdate(tw.ease(t), t);
+    if(t>=1){ tw.onDone && tw.onDone(); tweens.splice(i,1); }
+  }
+}
+function tweenNum(obj,key,target,dur=800,ease=easeInOutCubic){
+  const from=obj[key];
+  addTween({dur,ease,onUpdate:t=>{obj[key]=from+(target-from)*t;}});
+}
+
+/* ================= 渲染器 / 场景 / 相机 ================= */
+const app = document.getElementById('app');
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.02;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+app.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog('#ece5d8',180,420);
+const camera = new THREE.PerspectiveCamera(32,1,0.5,2000);
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(),0.04).texture;
+
+/* ================= 灯光 ================= */
+const hemi = new THREE.HemisphereLight(0xfffaf0,0xcfc3ad,0.75);
+scene.add(hemi);
+const dir = new THREE.DirectionalLight(0xfff6ea,1.5);
+dir.position.set(-50,130,70);
+dir.castShadow = true;
+dir.shadow.mapSize.set(2048,2048);
+dir.shadow.camera.left=-90; dir.shadow.camera.right=90;
+dir.shadow.camera.top=60; dir.shadow.camera.bottom=-60;
+dir.shadow.camera.near=10; dir.shadow.camera.far=320;
+dir.shadow.bias=-0.0004; dir.shadow.normalBias=0.02; dir.shadow.radius=6;
+scene.add(dir);
+const flameLight = new THREE.PointLight(0xffa54a,30,70,2);
+scene.add(flameLight);
+
+/* ================= 控制器 ================= */
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor=0.07;
+controls.enablePan=false; controls.minDistance=30; controls.maxDistance=280;
+controls.maxPolarAngle = 0.48*Math.PI;
+
+/* ================= 尺寸与视口偏移 ================= */
+let W=window.innerWidth, H=window.innerHeight, isNarrow=false, RW=W, RH=H;
+function applyCameraBase(){
+  const aspect = RW/RH;
+  let f = 1;
+  if(aspect<1) f=1.75; else if(aspect<1.4) f=1.25;
+  const pos = FRONT_POS.clone().sub(FRONT_TGT).multiplyScalar(f).add(FRONT_TGT);
+  if(state.view==='front' && !cameraTweening){
+    camera.position.copy(pos);
+    controls.target.copy(FRONT_TGT);
+  }
+  frontPosEff.copy(pos);
+}
+const frontPosEff = new THREE.Vector3();
+let cameraTweening=false;
+function onResize(){
+  W=window.innerWidth; H=window.innerHeight;
+  isNarrow = W<=860;
+  if(isNarrow){
+    const st=document.getElementById('stage');
+    RW=st.clientWidth||W; RH=st.clientHeight||Math.round(H*0.62);
+  }else{ RW=W; RH=H; }
+  renderer.setSize(RW,RH);
+  camera.aspect=RW/RH;
+  applyCameraBase();
+  camera.updateProjectionMatrix();
+  if(!isNarrow){
+    const ox = Math.min(372,W*0.26)*0.32;
+    camera.setViewOffset(RW,RH,ox,40,RW,RH);
+  }else{
+    camera.setViewOffset(RW,RH,0,-0.1*RH,RW,RH);
+  }
+}
+window.addEventListener('resize',onResize);
+
+/* ================= 材质 ================= */
+const matDarkAl = new THREE.MeshStandardMaterial({color:0x2a2c30, metalness:0.55, roughness:0.38});
+const matBrightAl = new THREE.MeshStandardMaterial({color:0xc7c9cc, metalness:0.9, roughness:0.28});
+const matBrass = new THREE.MeshStandardMaterial({color:0xc29a55, metalness:0.95, roughness:0.3});
+const matBaffle = new THREE.MeshStandardMaterial({color:0x26282b, metalness:0.4, roughness:0.5});
+
+/* ================= Canvas 工具 ================= */
+function makeCanvas(w,h){ const c=document.createElement('canvas'); c.width=w; c.height=h; return [c,c.getContext('2d')]; }
+function canvasTex(c){ const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=renderer.capabilities.getMaxAnisotropy(); return t; }
+
+/* ================= 桌面 ================= */
+{
+  const [tc,tx] = makeCanvas(1024,1024);
+  const g = tx.createRadialGradient(512,512,60,512,512,512);
+  g.addColorStop(0,'#efe7d8');
+  g.addColorStop(0.75,'#e7dcc8');
+  g.addColorStop(1,'rgba(231,220,200,0)');
+  tx.fillStyle=g; tx.fillRect(0,0,1024,1024);
+  for(let i=0;i<9000;i++){
+    const a=Math.random()*0.035;
+    tx.fillStyle=`rgba(120,100,70,${a})`;
+    tx.fillRect(Math.random()*1024,Math.random()*1024,1.5,1.5);
+  }
+  const table = new THREE.Mesh(
+    new THREE.PlaneGeometry(420,300),
+    new THREE.MeshStandardMaterial({map:canvasTex(tc), transparent:true, roughness:0.92, metalness:0})
+  );
+  table.rotation.x=-Math.PI/2; table.position.y=-3.01;
+  table.receiveShadow=true; scene.add(table);
+}
+
+/* ================= 导轨 ================= */
+const rail = new THREE.Mesh(new RoundedBoxGeometry(108,3,7,4,0.6), matDarkAl);
+rail.position.set(0,-1.5,0); rail.castShadow=true; rail.receiveShadow=true;
+scene.add(rail);
+
+/* 刻度条 */
+{
+  const [rc,rx] = makeCanvas(4320,110);
+  rx.fillStyle='#f3ecdc'; rx.fillRect(0,0,4320,110);
+  const pxPerCm = 4320/106;
+  rx.strokeStyle='#2a2c30'; rx.fillStyle='#2a2c30';
+  rx.font='600 34px "Songti SC","STSong",serif';
+  rx.textAlign='center';
+  for(let p=0;p<=100;p++){
+    const x = (p-50)*pxPerCm+2160;
+    let h=22;
+    if(p%10===0) h=50; else if(p%5===0) h=36;
+    rx.lineWidth = p%10===0?3:2;
+    rx.beginPath(); rx.moveTo(x,0); rx.lineTo(x,h); rx.stroke();
+    if(p%10===0) rx.fillText(String(p),x,92);
+  }
+  const ruler = new THREE.Mesh(
+    new THREE.PlaneGeometry(106,2.2),
+    new THREE.MeshStandardMaterial({map:canvasTex(rc), roughness:0.7, metalness:0})
+  );
+  ruler.rotation.x=-Math.PI/2; ruler.position.set(0,0.02,2.1);
+  ruler.receiveShadow=true; scene.add(ruler);
+}
+
+/* ================= 支架底座（滑块/旋钮/立杆） ================= */
+function buildBase(poleTop){
+  const g = new THREE.Group();
+  const slider = new THREE.Mesh(new RoundedBoxGeometry(4.4,2.2,8.4,3,0.5), matDarkAl);
+  slider.position.y=1.1; slider.castShadow=true; slider.receiveShadow=true; g.add(slider);
+  const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.7,0.7,1.2,20), matBrass);
+  knob.rotation.x=Math.PI/2; knob.position.set(0,1.1,4.6); knob.castShadow=true; g.add(knob);
+  if(poleTop){
+    const h = poleTop-2.2;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.42,h,18), matBrightAl);
+    pole.position.y=2.2+h/2; pole.castShadow=true; g.add(pole);
+  }
+  return g;
+}
+
+/* ================= 蜡烛 ================= */
+const WAX_BOTTOM=-8.78;
+const candleG = new THREE.Group();
+scene.add(candleG);
+const standC = buildBase(4.8); scene.add(standC);
+{
+  const h1 = new THREE.Mesh(new THREE.CylinderGeometry(2,2,0.25,28), matBrass);
+  h1.position.y=-9.2+0.125; h1.castShadow=true; candleG.add(h1);
+  const h2 = new THREE.Mesh(new THREE.CylinderGeometry(1.7,1.7,0.3,28), matBrass);
+  h2.position.y=-8.9; h2.castShadow=true; candleG.add(h2);
+}
+const waxMat = new THREE.MeshPhysicalMaterial({color:0xf6efe2, roughness:0.45, metalness:0,
+  transmission:0.15, sheenColor:new THREE.Color(0xffffff), sheenRoughness:0.4});
+const waxMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.1,7.6,26), waxMat);
+waxMesh.castShadow=true; candleG.add(waxMesh);
+const wickMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,0.4,8), new THREE.MeshBasicMaterial({color:0x201a14}));
+candleG.add(wickMesh);
+const flameG = new THREE.Group(); candleG.add(flameG);
+function latheFrom(profile,mat){
+  const pts=profile.map(p=>new THREE.Vector2(p[0],p[1]));
+  const m=new THREE.Mesh(new THREE.LatheGeometry(pts,28),mat);
+  m.castShadow=false; return m;
+}
+const outerPts=[], innerPts=[];
+for(let i=0;i<=22;i++){
+  const t=i/22;
+  const x=Math.sin(Math.PI*Math.pow(t,0.7))*0.7*(1-0.35*t), y=3.2*t;
+  outerPts.push([x,y]); innerPts.push([x*0.5,y*0.68]);
+}
+const outerFlame = latheFrom(outerPts, new THREE.MeshBasicMaterial({color:0xff8c2e, transparent:true, opacity:0.8}));
+const innerFlame = latheFrom(innerPts, new THREE.MeshBasicMaterial({color:0xfff3c6}));
+flameG.add(outerFlame, innerFlame);
+const blueBase = new THREE.Mesh(new THREE.SphereGeometry(0.42,18,12),
+  new THREE.MeshBasicMaterial({color:0x6d8fe0, transparent:true, opacity:0.55}));
+blueBase.scale.set(1,0.55,1); blueBase.position.y=0.18; flameG.add(blueBase);
+{
+  const [gc,gx]=makeCanvas(256,256);
+  const gg=gx.createRadialGradient(128,128,6,128,128,128);
+  gg.addColorStop(0,'rgba(255,205,130,.95)');
+  gg.addColorStop(0.5,'rgba(255,165,80,.3)');
+  gg.addColorStop(1,'rgba(255,165,80,0)');
+  gx.fillStyle=gg; gx.fillRect(0,0,256,256);
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({map:canvasTex(gc),
+    blending:THREE.AdditiveBlending, depthWrite:false, transparent:true}));
+  glow.scale.set(9,9,1); flameG.add(glow);
+}
+function flameTipRel(){ return WAX_BOTTOM + state.waxLen + 0.15 + 3.2; }
+function updateCandle(){
+  const wl=state.waxLen;
+  waxMesh.scale.y=wl/7.6;
+  waxMesh.position.y=WAX_BOTTOM+wl/2;
+  wickMesh.position.y=WAX_BOTTOM+wl+0.05;
+  flameG.position.y=WAX_BOTTOM+wl+0.15;
+}
+updateCandle();
+
+/* ================= 凸透镜 ================= */
+const standL = buildBase(9.7); scene.add(standL);
+const lensG = new THREE.Group(); scene.add(lensG);
+{
+  const prof=[];
+  for(let i=0;i<=16;i++){
+    const r=4*i/16;
+    const y=1.5-(1.5-0.06)*Math.pow(r/4,1.6);
+    prof.push(new THREE.Vector2(r,y));
+  }
+  for(let i=16;i>=0;i--){
+    const r=4*i/16;
+    const y=-(1.5-(1.5-0.06)*Math.pow(r/4,1.6));
+    prof.push(new THREE.Vector2(r,y));
+  }
+  lensGlass = new THREE.Mesh(new THREE.LatheGeometry(prof,40),
+    new THREE.MeshPhysicalMaterial({color:0xeaf7f6, transmission:1, thickness:1.6, roughness:0.03,
+      ior:1.5, clearcoat:1, iridescence:0.25, metalness:0}));
+  lensGlass.rotation.z=-Math.PI/2; lensGlass.position.y=AX;
+  lensGlass.castShadow=false; lensG.add(lensGlass);
+  const frame = new THREE.Mesh(new THREE.TorusGeometry(4.3,0.34,20,60), matBrass);
+  frame.rotation.y=Math.PI/2; frame.position.y=AX; frame.castShadow=true; lensG.add(frame);
+}
+var lensGlass;
+
+/* ================= 挡板 ================= */
+const baffle = new THREE.Mesh(new RoundedBoxGeometry(0.3,4.6,9.4,3,0.12), matBaffle);
+baffle.position.set(-0.1, AX+10, 0); baffle.visible=false;
+baffle.castShadow=true; scene.add(baffle);
+
+/* ================= 光屏 ================= */
+const standS = buildBase(0); scene.add(standS);
+const screenG = new THREE.Group(); scene.add(screenG);
+const [screenCanvas,scx] = makeCanvas(600,480);
+let screenFace;
+{
+  const frame = new THREE.Mesh(new RoundedBoxGeometry(0.8,25.4,31.4,4,0.35), matDarkAl);
+  frame.position.y=AX; frame.castShadow=true; frame.receiveShadow=true; screenG.add(frame);
+  const faceMat = new THREE.MeshBasicMaterial({map:canvasTex(screenCanvas), toneMapped:false});
+  screenFace = new THREE.Mesh(new THREE.PlaneGeometry(30,24), faceMat);
+  screenFace.rotation.y=-Math.PI/2;
+  screenFace.position.set(-0.42,AX,0);
+  screenG.add(screenFace);
+}
+const [tmpCanvas,tpx] = makeCanvas(600,480);
+const miniCtx = document.getElementById('miniCanvas').getContext('2d');
+
+/* 在给定上下文按 cm 坐标画一根蜡烛（变换外部给定） */
+function drawCandleShape(ctx,s){
+  const brass='#9c7a3e';
+  ctx.fillStyle=brass;
+  ctx.fillRect(-2*s,-9.2*s,4*s,0.25*s);
+  ctx.fillRect(-1.7*s,-9.0*s,3.4*s,0.3*s);
+  const wg=ctx.createLinearGradient(-1.1*s,0,1.1*s,0);
+  wg.addColorStop(0,'#e8dfcc'); wg.addColorStop(0.5,'#f6efe2'); wg.addColorStop(1,'#d8cdb6');
+  ctx.fillStyle=wg;
+  const wl=state.waxLen;
+  ctx.fillRect(-1.1*s,-8.78*s,2.2*s,wl*s);
+  ctx.fillStyle='#201a14';
+  ctx.fillRect(-0.09*s,(-8.78+wl)*s,0.18*s,0.3*s);
+  const fb=(-8.78+wl+0.15)*s;
+  const glow=ctx.createRadialGradient(0,fb+1.5*s,2,0,fb+1.5*s,3.2*s);
+  glow.addColorStop(0,'rgba(255,180,90,.55)'); glow.addColorStop(1,'rgba(255,160,70,0)');
+  ctx.fillStyle=glow; ctx.beginPath(); ctx.arc(0,fb+1.5*s,3.2*s,0,7); ctx.fill();
+  ctx.fillStyle='rgba(255,140,46,.9)';
+  ctx.beginPath();
+  for(let i=0;i<=22;i++){
+    const t=i/22;
+    const x=Math.sin(Math.PI*Math.pow(t,0.7))*0.7*(1-0.35*t), y=3.2*t;
+    ctx.lineTo(x*s,fb+y*s);
+  }
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#fff3c6';
+  ctx.beginPath();
+  for(let i=0;i<=22;i++){
+    const t=i/22;
+    const x=Math.sin(Math.PI*Math.pow(t,0.7))*0.7*(1-0.35*t)*0.5, y=3.2*t*0.68;
+    ctx.lineTo(x*s,fb+y*s);
+  }
+  ctx.closePath(); ctx.fill();
+}
+function patch(ctx,x,y,r,inner,outer){
+  const g=ctx.createRadialGradient(x,y,1,x,y,r);
+  g.addColorStop(0,inner); g.addColorStop(1,outer);
+  ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill();
+}
+function updateScreen(){
+  const bg=scx.createLinearGradient(0,0,0,480);
+  bg.addColorStop(0,'#f7f5ef'); bg.addColorStop(1,'#ebe7dd');
+  scx.fillStyle=bg; scx.fillRect(0,0,600,480);
+  tpx.clearRect(0,0,600,480);
+  if(ph.atF){
+    patch(scx,300,240,150,'rgba(255,170,70,.65)','rgba(255,170,70,0)');
+  }else if(ph.virtual){
+    patch(scx,300,240,130,'rgba(255,180,100,.22)','rgba(255,180,100,0)');
+  }else{
+    const k = ph.xS/ph.u;
+    let blurCm = (D/2)*Math.abs(ph.xS-ph.v)/ph.v;
+    let pxBlur=Math.min(60,blurCm*20*0.6);
+    let bright=Math.min(1,1.5/(k+0.5));
+    if(state.baffle>0.5){ bright*=0.5; pxBlur*=0.5; }
+    tpx.save(); tpx.translate(300,240); tpx.scale(k*20,-k*20);
+    drawCandleShape(tpx,1);
+    tpx.restore();
+    scx.save();
+    scx.globalAlpha=bright;
+    scx.filter=`blur(${pxBlur}px)`;
+    scx.drawImage(tmpCanvas,0,0);
+    scx.restore();
+    if(Math.abs(ph.xS-ph.v)>0.6)
+      patch(scx,300,240,140,'rgba(255,175,90,.3)','rgba(255,175,90,0)');
+  }
+  const vg=scx.createRadialGradient(300,240,160,300,240,330);
+  vg.addColorStop(0,'rgba(60,45,20,0)'); vg.addColorStop(1,'rgba(60,45,20,.14)');
+  scx.fillStyle=vg; scx.fillRect(0,0,600,480);
+  screenFace.material.map.needsUpdate=true;
+  miniCtx.clearRect(0,0,188,150);
+  miniCtx.drawImage(screenCanvas,0,0,188,150);
+}
+
+/* ================= F / 2F 铜钉 ================= */
+const pegs=[];
+for(let i=0;i<4;i++){
+  const p=new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.42,0.5,18),
+    new THREE.MeshStandardMaterial({color:0x1d4e57, metalness:0.6, roughness:0.4}));
+  p.position.y=0.25; p.castShadow=true; scene.add(p); pegs.push(p);
+}
+function updatePegs(){
+  const xs=[-state.f,state.f,-2*state.f,2*state.f];
+  pegs.forEach((p,i)=>{
+    p.position.x=xs[i];
+    p.visible = Math.abs(xs[i])<52 && state.view==='front';
+  });
+}
+
+/* ================= 蜡烛装配（虚像/侧视共用） ================= */
+function buildCandleAssembly(mats){
+  const g=new THREE.Group();
+  const holder1=new THREE.Mesh(new THREE.CylinderGeometry(2,2,0.25,28),mats.holder);
+  holder1.position.y=-9+0.125; g.add(holder1);
+  const holder2=new THREE.Mesh(new THREE.CylinderGeometry(1.7,1.7,0.3,28),mats.holder);
+  holder2.position.y=-8.7; g.add(holder2);
+  const wax=new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.1,7.6,26),mats.wax);
+  wax.scale.y=state.waxLen/7.6;
+  wax.position.y=-8.78+state.waxLen/2; g.add(wax);
+  const wick=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,0.4,8),
+    new THREE.MeshBasicMaterial({color:0x201a14}));
+  wick.position.y=-8.78+state.waxLen+0.05; g.add(wick);
+  const fg=new THREE.Group();
+  fg.position.y=-8.78+state.waxLen+0.15;
+  const of=latheFrom(outerPts,mats.outerF);
+  const inf=latheFrom(innerPts,mats.innerF);
+  fg.add(of,inf); g.add(fg);
+  g.userData.flameTip=-8.78+state.waxLen+0.15+3.2;
+  g.traverse(o=>{if(o.isMesh)o.castShadow=true;});
+  return g;
+}
+/* 幽灵蜡烛（虚像） */
+const ghostCandle = buildCandleAssembly({
+  holder:new THREE.MeshStandardMaterial({color:0x8f6fd0, transparent:true, opacity:0.22, roughness:0.5}),
+  wax:new THREE.MeshStandardMaterial({color:0x8f6fd0, transparent:true, opacity:0.22, roughness:0.5}),
+  outerF:new THREE.MeshBasicMaterial({color:0xb497ea, transparent:true, opacity:0.32}),
+  innerF:new THREE.MeshBasicMaterial({color:0xd8c8f5, transparent:true, opacity:0.4})
+});
+ghostCandle.visible=false; scene.add(ghostCandle);
+/* 侧视实体蜡烛 */
+const sideCandle = buildCandleAssembly({
+  holder:matBrass,
+  wax:new THREE.MeshStandardMaterial({color:0xf6efe2, roughness:0.45}),
+  outerF:new THREE.MeshBasicMaterial({color:0xff8c2e}),
+  innerF:new THREE.MeshBasicMaterial({color:0xfff3c6})
+});
+sideCandle.visible=false; scene.add(sideCandle);
+function updateGhost(){
+  const show = ph.virtual && ph.m<9 && state.view==='front';
+  ghostCandle.visible=show;
+  if(show){
+    ghostCandle.position.set(ph.v,AX,0);
+    ghostCandle.scale.setScalar(ph.m);
+  }
+  const sideShow = state.view==='side' && ph.virtual && ph.m<9;
+  sideCandle.visible=sideShow;
+  if(sideShow){
+    sideCandle.position.set(ph.v,AX,0);
+    sideCandle.scale.setScalar(ph.m);
+  }
+}
+
+/* ================= 光线系统 ================= */
+class PolylineCurve extends THREE.Curve{
+  constructor(pts){
+    super(); this.pts=pts; this.segLens=[]; this.total=0;
+    for(let i=1;i<pts.length;i++){
+      const l=pts[i].distanceTo(pts[i-1]);
+      this.segLens.push(l); this.total+=l;
+    }
+  }
+  getPoint(t,target=new THREE.Vector3()){
+    let d=t*this.total;
+    for(let i=0;i<this.segLens.length;i++){
+      if(d<=this.segLens[i] || i===this.segLens.length-1){
+        const f=this.segLens[i]===0?0:d/this.segLens[i];
+        return target.copy(this.pts[i]).lerp(this.pts[i+1],f);
+      }
+      d-=this.segLens[i];
+    }
+    return target.copy(this.pts[this.pts.length-1]);
+  }
+}
+const RAY_COLORS={red:0xc9472f, blue:0x2f63ad, green:0x2f8763};
+const rayRoot=new THREE.Group(); scene.add(rayRoot);
+let rayData=[]; let dashLines=[]; let flowSprites=[];
+function V(x,y){return new THREE.Vector3(x,y,0);}
+
+function computePaths(){
+  const h=flameTipRel();
+  const A=V(ph.xC,AX+h);
+  const xS=ph.xS;
+  const paths=[];
+  /* 朱红：平行入射，过另一侧焦点 */
+  {
+    let pts=[A.clone(),V(0,AX+h)];
+    const yAt=xS>=0 ? (AX+h)+(AX-(AX+h))*xS/state.f : AX+h;
+    pts.push(V(xS,yAt));
+    let truncated=false;
+    if(state.baffle>0.5){ pts=[A.clone(),V(-1,AX+h)]; truncated=true; }
+    paths.push({name:'red',pts,truncated});
+  }
+  /* 钴蓝：过光心 */
+  {
+    const yEnd=AX+h*xS/ph.xC;
+    let pts=[A.clone(),V(0,AX),V(xS,yEnd)];
+    paths.push({name:'blue',pts,truncated:false});
+  }
+  /* 玉绿：过物方焦点，折射后平行；仅 u>f 且未超出镜面 */
+  if(!ph.atF && !ph.virtual){
+    const hitH=h*state.f/(ph.u-state.f);
+    if(hitH<=D/2+0.2){
+      let pts=[A.clone(),V(0,AX-hitH),V(xS,AX-hitH)];
+      let truncated=false;
+      if(state.baffle>0.5 && (AX-hitH)>AX){ /* 下侧，不被挡 */ }
+      paths.push({name:'green',pts,truncated});
+    }
+  }
+  /* 虚像反向延长虚线 */
+  let dRed=null,dBlue=null;
+  if(ph.virtual){
+    const tip=V(ph.v,AX+ph.m*h);
+    dRed=[V(0,AX+h),tip.clone()];
+    dBlue=[V(0,AX),tip.clone()];
+  }
+  return {paths,dRed,dBlue};
+}
+function trimPoints(pts,frac){
+  const curve=new PolylineCurve(pts);
+  const total=curve.total; const out=[];
+  let acc=0;
+  out.push(pts[0].clone());
+  for(let i=0;i<curve.segLens.length;i++){
+    const l=curve.segLens[i];
+    if(acc+l>=frac*total-1e-9){
+      const f=(frac*total-acc)/l;
+      out.push(pts[i].clone().lerp(pts[i+1],f));
+      break;
+    }
+    out.push(pts[i+1].clone()); acc+=l;
+  }
+  return out;
+}
+function makeTubeLayer(pts,radius,color,opacity,depthWrite){
+  const curve=new PolylineCurve(pts);
+  const geo=new THREE.TubeGeometry(curve,Math.max(24,Math.floor(curve.total*1.4)),radius,8,false);
+  const mat=new THREE.MeshBasicMaterial({color,transparent:true,opacity,depthWrite});
+  return new THREE.Mesh(geo,mat);
+}
+function clearRays(){
+  rayRoot.clear(); dashLines=[]; flowSprites=[];
+}
+function buildRays(progress, withDash){
+  clearRays();
+  const {paths,dRed,dBlue}=computePaths();
+  rayData=paths;
+  for(const p of paths){
+    const pts = progress>=1 ? p.pts : trimPoints(p.pts,progress);
+    const core=makeTubeLayer(pts,0.09,RAY_COLORS[p.name],0.9,true);
+    const halo=makeTubeLayer(pts,0.32,RAY_COLORS[p.name],0.12,false);
+    rayRoot.add(halo,core);
+  }
+  if(withDash && dRed){
+    [[dRed,RAY_COLORS.red],[dBlue,RAY_COLORS.blue]].forEach(([ln,col])=>{
+      const geo=new THREE.BufferGeometry().setFromPoints(ln);
+      const mat=new THREE.LineDashedMaterial({color:col,dashSize:1.2,gapSize:0.9,transparent:true});
+      const line=new THREE.Line(geo,mat);
+      line.computeLineDistances();
+      rayRoot.add(line); dashLines.push(line);
+    });
+  }
+  if(progress>=1) makeFlowSprites();
+  rayRoot.visible = state.raysOn && state.view==='front';
+}
+function startGrow(){
+  state.growing=true; state.rayGrowStart=performance.now(); state.dashPending=true;
+}
+function regrowRays(){ startGrow(); }
+
+/* 流动光点 */
+{
+  const [pc,px]=makeCanvas(128,128);
+  const g=px.createRadialGradient(64,64,2,64,64,64);
+  g.addColorStop(0,'rgba(255,255,255,1)'); g.addColorStop(0.4,'rgba(255,255,255,.7)');
+  g.addColorStop(1,'rgba(255,255,255,0)');
+  px.fillStyle=g; px.fillRect(0,0,128,128);
+  var dotTex=canvasTex(pc);
+}
+function makeFlowSprites(){
+  flowSprites=[];
+  for(const p of rayData){
+    const curve=new PolylineCurve(p.pts);
+    const n=Math.max(3,Math.floor(curve.total/9));
+    for(let i=0;i<n;i++){
+      const mat=new THREE.SpriteMaterial({map:dotTex,color:RAY_COLORS[p.name],
+        blending:THREE.AdditiveBlending,depthWrite:false,transparent:true});
+      const sp=new THREE.Sprite(mat); sp.scale.set(1.3,1.3,1);
+      sp.userData={curve,offset:curve.total*i/n,total:curve.total};
+      rayRoot.add(sp); flowSprites.push(sp);
+    }
+  }
+}
+function updateFlow(now){
+  for(const sp of flowSprites){
+    const {curve,offset,total}=sp.userData;
+    let d=(now*0.022+offset)%total;
+    curve.getPoint(d/total,sp.position);
+    const edge=Math.min(d,total-d);
+    sp.material.opacity = edge<3 ? edge/3 : 1;
+  }
+}
+/* 七值签名，变化即即时重算 */
+let lastSig='';
+function raySignature(){
+  return [state.pC,state.pS,state.waxLen,state.baffle,state.f,state.view,state.raysOn].join('|');
+}
+function checkRayRebuild(now){
+  if(state.growing){
+    let t=(now-state.rayGrowStart)/900;
+    if(t>=1){
+      state.growing=false;
+      buildRays(1,true);
+    }else{
+      buildRays(easeOutCubic(t),false);
+    }
+    return;
+  }
+  const sig=raySignature();
+  if(sig!==lastSig){
+    lastSig=sig;
+    buildRays(1,true);
+  }
+  updateFlow(now);
+}
+
+/* ================= 2D 光路图 ================= */
+const rayCanvas=document.getElementById('rayCanvas');
+const rctx=rayCanvas.getContext('2d');
+let dpr=1, dcW=0, dcH=0;
+function sizeRayCanvas(){
+  const r=rayCanvas.getBoundingClientRect();
+  dpr=Math.min(window.devicePixelRatio,2);
+  rayCanvas.width=Math.round(r.width*dpr);
+  rayCanvas.height=Math.round(r.height*dpr);
+  dcW=r.width; dcH=r.height;
+}
+new ResizeObserver(sizeRayCanvas).observe(rayCanvas);
+function trim2D(pts,frac){
+  const lens=[]; let total=0;
+  for(let i=1;i<pts.length;i++){const l=Math.hypot(pts[i].x-pts[i-1].x,pts[i].y-pts[i-1].y);lens.push(l);total+=l;}
+  const target=frac*total; let acc=0; const out=[{...pts[0]}];
+  for(let i=0;i<lens.length;i++){
+    if(acc+lens[i]>=target-1e-9){
+      const f=(target-acc)/lens[i];
+      out.push({x:pts[i].x+(pts[i+1].x-pts[i].x)*f, y:pts[i].y+(pts[i+1].y-pts[i].y)*f});
+      break;
+    }
+    out.push({...pts[i+1]}); acc+=lens[i];
+  }
+  return out;
+}
+function drawRayDiagram(progress){
+  if(dcW<10) return;
+  const sx=(dcW-44)/100, axisY=dcH*0.56;
+  const SY=Math.min(2.4, dcH*0.3/(5*Math.max(1,Math.min(ph.m,4))*sx));
+  const X=x3d=>22+(x3d+50)*sx;
+  const Y=yrel=>axisY-yrel*SY;
+  rctx.clearRect(0,0,rayCanvas.width,rayCanvas.height);
+  rctx.setTransform(dpr,0,0,dpr,0,0);
+  rctx.font='12px "Songti SC","STSong",serif'; rctx.textAlign='center';
+  /* 5cm 淡竖线 */
+  rctx.strokeStyle='rgba(23,25,28,.07)'; rctx.lineWidth=1;
+  for(let p=0;p<=100;p+=5){
+    rctx.beginPath(); rctx.moveTo(X(p-50),4); rctx.lineTo(X(p-50),dcH-4); rctx.stroke();
+  }
+  /* 主光轴 */
+  rctx.strokeStyle='#17191c'; rctx.lineWidth=1.4;
+  rctx.beginPath(); rctx.moveTo(14,axisY); rctx.lineTo(dcW-14,axisY); rctx.stroke();
+  rctx.fillStyle='#17191c';
+  rctx.beginPath(); rctx.moveTo(dcW-14,axisY); rctx.lineTo(dcW-20,axisY-3.5); rctx.lineTo(dcW-20,axisY+3.5); rctx.fill();
+  /* F / 2F 点与字 */
+  const marks=[[-2*state.f,'2F'],[-state.f,'F'],[state.f,'F'],[2*state.f,'2F']];
+  rctx.fillStyle='#1d4e57';
+  for(const [x,t] of marks){
+    rctx.beginPath(); rctx.arc(X(x),axisY,3,0,7); rctx.fill();
+    rctx.fillText(t,X(x),axisY+17);
+  }
+  rctx.fillStyle='#17191c'; rctx.fillText('O',X(0),axisY+17);
+  /* 透镜竖线带箭头 */
+  rctx.strokeStyle='#1d4e57'; rctx.lineWidth=1.6;
+  rctx.beginPath(); rctx.moveTo(X(0),Y(4.3)); rctx.lineTo(X(0),Y(-4.3)); rctx.stroke();
+  rctx.fillStyle='#1d4e57';
+  rctx.beginPath(); rctx.moveTo(X(0),Y(4.3)); rctx.lineTo(X(0)-4,Y(4.3)-7); rctx.lineTo(X(0)+4,Y(4.3)-7); rctx.fill();
+  rctx.beginPath(); rctx.moveTo(X(0),Y(-4.3)); rctx.lineTo(X(0)-4,Y(-4.3)+7); rctx.lineTo(X(0)+4,Y(-4.3)+7); rctx.fill();
+  /* 光屏灰条 */
+  rctx.strokeStyle='#8a867e'; rctx.lineWidth=4;
+  rctx.beginPath(); rctx.moveTo(X(ph.xS),axisY-12*SY); rctx.lineTo(X(ph.xS),axisY+12*SY); rctx.stroke();
+  /* 物体箭头（高5）+ 烛焰光 */
+  const glow=rctx.createRadialGradient(X(ph.xC),Y(5),1,X(ph.xC),Y(5),12);
+  glow.addColorStop(0,'rgba(255,170,80,.5)'); glow.addColorStop(1,'rgba(255,170,80,0)');
+  rctx.fillStyle=glow; rctx.fillRect(X(ph.xC)-12,Y(5)-12,24,24);
+  rctx.strokeStyle='#17191c'; rctx.lineWidth=2;
+  rctx.beginPath(); rctx.moveTo(X(ph.xC),Y(0)); rctx.lineTo(X(ph.xC),Y(5)); rctx.stroke();
+  rctx.fillStyle='#17191c';
+  rctx.beginPath(); rctx.moveTo(X(ph.xC),Y(5)); rctx.lineTo(X(ph.xC)-4.5,Y(5)+8); rctx.lineTo(X(ph.xC)+4.5,Y(5)+8); rctx.fill();
+  /* 三条光线 */
+  const objH=5;
+  const allRays=[];
+  {
+    let red=[{x:ph.xC,y:objH},{x:0,y:objH}];
+    const yEnd=objH+(0-objH)*ph.xS/state.f;
+    red.push({x:ph.xS,y:yEnd});
+    if(state.baffle>0.5) red=[{x:ph.xC,y:objH},{x:-1,y:objH}];
+    allRays.push({pts:red,c:'#c9472f'});
+    const yB=objH*ph.xS/ph.xC;
+    allRays.push({pts:[{x:ph.xC,y:objH},{x:0,y:0},{x:ph.xS,y:yB}],c:'#2f63ad'});
+    if(!ph.atF && !ph.virtual){
+      const hit=objH*state.f/(ph.u-state.f);
+      if(hit<=D/2+0.2)
+        allRays.push({pts:[{x:ph.xC,y:objH},{x:0,y:-hit},{x:ph.xS,y:-hit}],c:'#2f8763'});
+    }
+  }
+  for(const r of allRays){
+    const pts=trim2D(r.pts,progress);
+    rctx.strokeStyle=r.c; rctx.lineWidth=1.6;
+    rctx.beginPath(); rctx.moveTo(X(pts[0].x),Y(pts[0].y));
+    for(let i=1;i<pts.length;i++) rctx.lineTo(X(pts[i].x),Y(pts[i].y));
+    rctx.stroke();
+    for(let i=1;i<pts.length;i++){
+      const mx=(pts[i-1].x+pts[i].x)/2, my=(pts[i-1].y+pts[i].y)/2;
+      const ang=Math.atan2((pts[i].y-pts[i-1].y),(pts[i].x-pts[i-1].x));
+      rctx.save(); rctx.translate(X(mx),Y(my)); rctx.rotate(-ang);
+      rctx.beginPath(); rctx.moveTo(5,0); rctx.lineTo(-3,-3.5); rctx.lineTo(-3,3.5); rctx.fill();
+      rctx.restore();
+    }
+  }
+  /* 像箭头 */
+  if(progress>=1 && !ph.atF){
+    if(ph.virtual){
+      rctx.setLineDash([5,4]);
+      rctx.strokeStyle='#6b4aa6'; rctx.lineWidth=1.8;
+      const tipY=ph.m*objH;
+      rctx.beginPath(); rctx.moveTo(X(0),Y(objH)); rctx.lineTo(X(ph.v),Y(tipY)); rctx.stroke();
+      rctx.beginPath(); rctx.moveTo(X(0),Y(0)); rctx.lineTo(X(ph.v),Y(tipY)); rctx.stroke();
+      rctx.setLineDash([]);
+      rctx.beginPath(); rctx.moveTo(X(ph.v),Y(0)); rctx.lineTo(X(ph.v),Y(tipY)); rctx.stroke();
+      rctx.fillStyle='#6b4aa6';
+      rctx.beginPath(); rctx.moveTo(X(ph.v),Y(tipY)); rctx.lineTo(X(ph.v)-4.5,Y(tipY)+8); rctx.lineTo(X(ph.v)+4.5,Y(tipY)+8); rctx.fill();
+      rctx.fillText('虚像',X(ph.v),Y(tipY)-8);
+    }else{
+      const ih=ph.m*objH;
+      rctx.strokeStyle='#c9472f'; rctx.lineWidth=2;
+      rctx.beginPath(); rctx.moveTo(X(ph.v),Y(0)); rctx.lineTo(X(ph.v),Y(-ih)); rctx.stroke();
+      rctx.fillStyle='#c9472f';
+      rctx.beginPath(); rctx.moveTo(X(ph.v),Y(-ih)); rctx.lineTo(X(ph.v)-4.5,Y(-ih)-8); rctx.lineTo(X(ph.v)+4.5,Y(-ih)-8); rctx.fill();
+      rctx.fillText('实像',X(ph.v),Y(-ih)-8);
+    }
+  }
+  /* 底部 u / v 标尺 */
+  const ru=dcW-26;
+  rctx.lineWidth=1.2;
+  rctx.strokeStyle='#a96d16';
+  rctx.beginPath(); rctx.moveTo(X(ph.xC),dcH-12); rctx.lineTo(X(0),dcH-12); rctx.stroke();
+  rctx.fillStyle='#a96d16'; rctx.textAlign='left';
+  rctx.font='11px -apple-system,"PingFang SC",sans-serif'; rctx.fillText('u '+ph.u.toFixed(1),X(ph.xC)+3,dcH-15);
+  rctx.strokeStyle='#2f63ad';
+  const vEnd=ph.atF?Math.min(46,ph.xS):(ph.virtual?0:ph.v);
+  rctx.beginPath(); rctx.moveTo(X(0),dcH-2); rctx.lineTo(X(vEnd),dcH-2); rctx.stroke();
+  rctx.fillStyle='#2f63ad';
+  rctx.fillText(ph.atF?'v ∞':(ph.virtual?'v 接不到':'v '+ph.v.toFixed(1)),X(0)+3,dcH-5);
+}
+/* 放大按钮 */
+const diagramBox=document.getElementById('diagramBox');
+const enlargeBtn=document.getElementById('enlargeBtn');
+enlargeBtn.addEventListener('click',()=>{
+  diagramBox.classList.toggle('big');
+  enlargeBtn.textContent=diagramBox.classList.contains('big')?'✕':'⤢';
+  setTimeout(sizeRayCanvas,460);
+});
+/* 拖动 */
+let drag2D=null;
+rayCanvas.addEventListener('pointerdown',e=>{
+  const r=rayCanvas.getBoundingClientRect();
+  const cx=e.clientX-r.left;
+  const xObj=22+(ph.xC+50)*sxSafe(r.width), xScr=22+(ph.xS+50)*sxSafe(r.width);
+  if(Math.abs(cx-xObj)<16) drag2D='candle';
+  else if(Math.abs(cx-xScr)<16) drag2D='screen';
+  if(drag2D){ rayCanvas.setPointerCapture(e.pointerId); }
+});
+function sxSafe(w){return (w-44)/100;}
+rayCanvas.addEventListener('pointermove',e=>{
+  if(!drag2D) return;
+  const r=rayCanvas.getBoundingClientRect();
+  const p=(e.clientX-r.left-22)/sxSafe(r.width);
+  if(drag2D==='candle') moveCandleTo(Math.max(3,Math.min(49,p)),false);
+  else moveScreenTo(Math.max(52,Math.min(100,p)));
+});
+rayCanvas.addEventListener('pointerup',()=>{drag2D=null;});
+
+/* ================= 物体移动 ================= */
+function moveCandleTo(p,animated=true){
+  p=Math.max(3,Math.min(49,p));
+  if(!animated){ state.pC=p; return; }
+  const from=state.pC;
+  addTween({dur:800,ease:easeInOutCubic,onUpdate:t=>{state.pC=from+(p-from)*t;}});
+}
+function moveScreenTo(p,animated=true,dur=800){
+  p=Math.max(52,Math.min(100,p));
+  if(!animated){ state.pS=p; return; }
+  const from=state.pS;
+  addTween({dur,ease:easeInOutCubic,onUpdate:t=>{state.pS=from+(p-from)*t;}});
+}
+function autoFocus(){
+  if(ph.atF){ showToast('u = f：光屏怎么移都只有光斑'); return; }
+  if(ph.virtual){ showToast("虚像接不到，点‘从光屏一侧看’"); return; }
+  const target=50+ph.v;
+  if(target>100){
+    moveScreenTo(100,true,1100);
+    showToast(`v = ${ph.v.toFixed(1)} cm，像在光具座外，光屏接不到`);
+    return;
+  }
+  const from=state.pS;
+  addTween({dur:1100,ease:easeInOutCubic,
+    onUpdate:t=>{state.pS=from+(target-from)*t;},
+    onDone:()=>{regrowRays();}});
+}
+
+/* ================= 3D 拖拽 ================= */
+const raycaster=new THREE.Raycaster();
+const pointer=new THREE.Vector2();
+const dragPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
+const hitPoint=new THREE.Vector3();
+const candleProxy=new THREE.Mesh(new THREE.BoxGeometry(7,17,11),
+  new THREE.MeshBasicMaterial({visible:false}));
+const screenProxy=new THREE.Mesh(new THREE.BoxGeometry(5,29,34),
+  new THREE.MeshBasicMaterial({visible:false}));
+scene.add(candleProxy,screenProxy);
+let drag3D=null;
+function setPointer(e){
+  const r=renderer.domElement.getBoundingClientRect();
+  pointer.x=((e.clientX-r.left)/r.width)*2-1;
+  pointer.y=-((e.clientY-r.top)/r.height)*2+1;
+}
+renderer.domElement.addEventListener('pointerdown',e=>{
+  setPointer(e); raycaster.setFromCamera(pointer,camera);
+  const hits=raycaster.intersectObjects([candleProxy,screenProxy],false);
+  if(hits.length){
+    drag3D=hits[0].object===candleProxy?'candle':'screen';
+    controls.enabled=false;
+    renderer.domElement.style.cursor='grabbing';
+  }
+});
+renderer.domElement.addEventListener('pointermove',e=>{
+  setPointer(e);
+  if(drag3D){
+    raycaster.setFromCamera(pointer,camera);
+    if(raycaster.ray.intersectPlane(dragPlane,hitPoint)){
+      const p=hitPoint.x+50;
+      if(drag3D==='candle') moveCandleTo(p,false);
+      else moveScreenTo(p,false);
+    }
+  }else{
+    raycaster.setFromCamera(pointer,camera);
+    const hits=raycaster.intersectObjects([candleProxy,screenProxy],false);
+    renderer.domElement.style.cursor=hits.length?'grab':'';
+  }
+});
+window.addEventListener('pointerup',()=>{
+  if(drag3D){ drag3D=null; controls.enabled=true; renderer.domElement.style.cursor=''; }
+});
+
+/* ================= 挡板 / 烧短 每帧趋近 ================= */
+function updateBaffle(){
+  state.baffle += (state.baffleTarget-state.baffle)*0.09;
+  if(Math.abs(state.baffle-state.baffleTarget)<0.002) state.baffle=state.baffleTarget;
+  const shown=state.baffle>0.02;
+  baffle.visible=shown;
+  const yTarget=state.baffleTarget>0.5?AX+2.3:AX+10;
+  const yHide=AX+10;
+  baffle.position.y = yHide+(yTarget-yHide)*state.baffle;
+  baffle.material.transparent=true;
+  baffle.material.opacity=state.baffle;
+}
+function updateWax(){
+  const prev=state.waxLen;
+  state.waxLen += (state.waxTarget-state.waxLen)*0.06;
+  if(Math.abs(state.waxLen-state.waxTarget)<0.005) state.waxLen=state.waxTarget;
+  if(Math.abs(prev-state.waxLen)>0.0005) updateCandle();
+}
+
+/* ================= 视角切换 ================= */
+const sideOverlay=document.getElementById('sideOverlay');
+function flyCamera(toPos,toTgt,dur,onDone){
+  cameraTweening=true;
+  const p0=camera.position.clone(), t0=controls.target.clone();
+  addTween({dur,ease:easeInOutCubic,
+    onUpdate:t=>{
+      camera.position.lerpVectors(p0,toPos,t);
+      controls.target.lerpVectors(t0,toTgt,t);
+    },
+    onDone:()=>{cameraTweening=false; onDone&&onDone();}});
+}
+function goSide(){
+  if(state.view==='side') return;
+  state.view='side';
+  document.getElementById('capFront').classList.remove('on');
+  document.getElementById('capSide').classList.add('on');
+  flyCamera(SIDE_POS,SIDE_TGT,1200);
+  screenG.visible=false;
+  lensGlass.visible=false;
+  candleG.visible=false; standC.visible=false;
+  miniWinHide(true);
+  sideOverlay.style.opacity='1';
+}
+function goFront(){
+  if(state.view==='front') return;
+  state.view='front';
+  document.getElementById('capSide').classList.remove('on');
+  document.getElementById('capFront').classList.add('on');
+  flyCamera(frontPosEff,FRONT_TGT,1200,()=>{regrowRays();});
+  screenG.visible=true;
+  lensGlass.visible=true;
+  candleG.visible=true; standC.visible=true;
+  miniWinHide(false);
+  sideOverlay.style.opacity='0';
+}
+function miniWinHide(h){ document.getElementById('miniWin').style.visibility=h?'hidden':''; }
+function updateSideOverlay(){
+  if(state.view!=='side') return;
+  const c=new THREE.Vector3(0,AX,0).project(camera);
+  const t=new THREE.Vector3(0,AX+4.3,0).project(camera);
+  const px=(c.x*0.5+0.5)*W, py=(-c.y*0.5+0.5)*H;
+  const rPix=Math.abs((-t.y*0.5+0.5)*H-(-c.y*0.5+0.5)*H);
+  sideOverlay.style.background=
+    `radial-gradient(circle at ${px}px ${py}px, transparent 0, transparent ${rPix*0.97}px, rgba(22,20,18,.82) ${rPix*1.06}px)`;
+}
+
+/* ================= Toast ================= */
+const toastEl=document.getElementById('toast');
+let toastTimer=0;
+function showToast(msg){
+  toastEl.textContent=msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>toastEl.classList.remove('show'),2800);
+}
+
+/* ================= 选项卡 ================= */
+document.querySelectorAll('.tab').forEach(t=>{
+  t.addEventListener('click',()=>{
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));
+    document.querySelectorAll('.tabPane').forEach(x=>x.classList.remove('on'));
+    t.classList.add('on');
+    document.getElementById('tab'+({quiz:'Quiz',rec:'Rec',mne:'Mne'}[t.dataset.tab])).classList.add('on');
+  });
+});
+
+/* ================= 物距滑轨 ================= */
+const trackBar=document.getElementById('trackBar');
+const knob=document.getElementById('trackKnob');
+const fLine=document.getElementById('fLine'), f2Line=document.getElementById('f2Line');
+function updateTrack(){
+  const w0=state.f/47*100, w2=(47-2*state.f)/47*100;
+  trackBar.children[0].style.width=w0+'%';
+  trackBar.children[1].style.width=w0+'%';
+  trackBar.children[2].style.width=w2+'%';
+  fLine.style.left=w0+'%'; f2Line.style.left=(2*state.f/47*100)+'%';
+  knob.style.left=(ph.u/47*100)+'%';
+  const names=document.querySelectorAll('.sname');
+  const centers=[state.f/2, 1.5*state.f, (2*state.f+47)/2];
+  names.forEach(n=>{ n.style.left=(centers[+n.dataset.name]/47*100)+'%'; });
+}
+let knobDrag=false;
+knob.addEventListener('pointerdown',e=>{
+  knobDrag=true; knob.setPointerCapture(e.pointerId); knob.style.cursor='grabbing';
+});
+function knobSet(e){
+  const r=document.getElementById('trackBar').getBoundingClientRect();
+  const u=(e.clientX-r.left)/r.width*47;
+  moveCandleTo(50-Math.max(1,Math.min(47,u)),false);
+}
+knob.addEventListener('pointermove',e=>{if(knobDrag)knobSet(e);});
+knob.addEventListener('pointerup',()=>{knobDrag=false;knob.style.cursor='';});
+document.querySelectorAll('.sname').forEach(n=>{
+  n.addEventListener('click',()=>{
+    const k=+n.dataset.name;
+    const u=k===0?0.6*state.f:(k===1?1.5*state.f:2.5*state.f);
+    moveCandleTo(50-u);
+    if(u>state.f) setTimeout(autoFocus,820);
+  });
+});
+[fLine,f2Line].forEach((el,i)=>{
+  el.addEventListener('click',()=>{
+    const u=i===0?state.f:2*state.f;
+    moveCandleTo(50-u);
+    if(u>state.f) setTimeout(autoFocus,820);
+  });
+});
+
+/* ================= 焦距 / 开关按钮 ================= */
+document.querySelectorAll('#fSwitch button').forEach(b=>{
+  b.addEventListener('click',()=>{
+    const f=+b.dataset.f;
+    if(f===state.f) return;
+    state.f=f;
+    document.querySelectorAll('#fSwitch button').forEach(x=>x.classList.toggle('on',x===b));
+    regrowRays();
+  });
+});
+const btnRays=document.getElementById('btnRays');
+btnRays.addEventListener('click',()=>{
+  state.raysOn=!state.raysOn;
+  btnRays.classList.toggle('tealOn',state.raysOn);
+  if(state.raysOn) regrowRays();
+});
+const btnBaffle=document.getElementById('btnBaffle');
+btnBaffle.addEventListener('click',()=>{
+  state.baffleTarget=state.baffleTarget>0.5?0:1;
+  btnBaffle.classList.toggle('tealOn',state.baffleTarget>0.5);
+});
+const btnBurn=document.getElementById('btnBurn');
+btnBurn.addEventListener('click',()=>{
+  if(state.waxTarget>7){
+    state.waxTarget=5.6; btnBurn.textContent='换回新蜡烛'; btnBurn.classList.add('tealOn');
+  }else{
+    state.waxTarget=7.6; btnBurn.textContent='蜡烛烧短'; btnBurn.classList.remove('tealOn');
+  }
+});
+document.getElementById('btnAuto').addEventListener('click',autoFocus);
+document.getElementById('capFront').addEventListener('click',goFront);
+document.getElementById('capSide').addEventListener('click',goSide);
+
+/* ================= 随堂题 ================= */
+const QUIZ=[
+ {stem:'光屏上已有清晰的像。用硬纸片挡住透镜的上半部分，光屏上的像会怎样？',
+  options:[['A','只剩下半个像'],['B','只剩上半个像'],['C','像仍然完整，只是变暗'],['D','像消失']],
+  answer:'C',
+  analysis:'烛焰上每一点射向透镜的光，都有一部分从下半个透镜通过，照样会聚成完整的像；通过的光少了一半，像就变暗。',
+  demo(){
+    resetBasics();
+    moveCandleTo(25); setTimeout(autoFocus,820);
+    setTimeout(()=>{state.baffleTarget=1;btnBaffle.classList.add('tealOn');},2100);
+  }},
+ {stem:'实验做了一会儿，蜡烛烧短了。光屏上的像会往哪边移？',
+  options:[['A','向上移'],['B','向下移'],['C','不动']],
+  answer:'A',
+  analysis:'过光心的光线方向不变：烛焰往下走，这条线绕光心转，打到光屏上的点就往上走。实验中常把透镜往下调，让像回到光屏中央。',
+  demo(){
+    resetBasics();
+    moveCandleTo(25); setTimeout(autoFocus,820);
+    setTimeout(()=>{state.waxTarget=5.6;btnBurn.textContent='换回新蜡烛';btnBurn.classList.add('tealOn');},2100);
+  }},
+ {stem:'光屏上得到一个倒立、缩小的清晰像，测得物距 30 cm、像距 15 cm。透镜的焦距可能是？',
+  options:[['A','5 cm'],['B','10 cm'],['C','15 cm'],['D','20 cm']],
+  answer:'B',
+  analysis:'倒立缩小 → u > 2f：30 > 2f，f < 15；同时 f < v < 2f：f < 15 < 2f，f > 7.5。所以 7.5 cm < f < 15 cm，选 10 cm。',
+  demo(){
+    resetBasics();
+    moveCandleTo(20); setTimeout(autoFocus,820);
+  }},
+ {stem:'接上题，透镜不动，把蜡烛和光屏的位置对调，光屏上会？',
+  options:[['A','不能成像'],['B','成倒立、放大的清晰实像'],['C','成倒立、缩小的实像'],['D','成正立、放大的虚像']],
+  answer:'B',
+  analysis:'光路可逆：原来 u = 30、v = 15，对调后 u = 15、v = 30，正好又是清晰的像，而且倒立放大（投影仪）。',
+  demo(){
+    resetBasics();
+    moveCandleTo(20,false); moveScreenTo(65,false);
+    setTimeout(()=>{moveCandleTo(35); moveScreenTo(80);},1500);
+  }},
+ {stem:'想把这块透镜当放大镜，看清邮票上的小字，邮票应放在哪里？',
+  options:[['A','二倍焦距以外'],['B','一倍和二倍焦距之间'],['C','一倍焦距以内']],
+  answer:'C',
+  analysis:'u < f 时成正立、放大的虚像。虚像和物体在透镜同一侧，光屏接不到，要从另一侧透过透镜看。',
+  demo(){
+    resetBasics();
+    moveCandleTo(44); setTimeout(goSide,850);
+  }}
+];
+function resetBasics(){
+  if(state.view==='side') goFront();
+  state.f=10;
+  document.querySelectorAll('#fSwitch button').forEach(x=>x.classList.toggle('on',+x.dataset.f===10));
+  state.waxTarget=7.6; state.waxLen=7.6; updateCandle();
+  btnBurn.textContent='蜡烛烧短'; btnBurn.classList.remove('tealOn');
+  state.baffleTarget=0; btnBaffle.classList.remove('tealOn');
+  state.raysOn=true; btnRays.classList.add('tealOn');
+}
+const qState={cur:0, answered:{}};
+const quizNav=document.getElementById('quizNav');
+const qStem=document.getElementById('qStem'), qOpts=document.getElementById('qOpts');
+const qAna=document.getElementById('qAnalysis'), qAnaInner=document.getElementById('qAnaInner');
+function buildQuizNav(){
+  quizNav.innerHTML='';
+  QUIZ.forEach((q,i)=>{
+    const b=document.createElement('button');
+    b.className='qno'+(i===qState.cur?' on':'')+(qState.answered[i]?' done':'');
+    b.textContent=i+1;
+    b.addEventListener('click',()=>{qState.cur=i;renderQuiz();});
+    quizNav.appendChild(b);
+  });
+  const c=document.createElement('span'); c.id='quizCount';
+  const n=Object.keys(qState.answered).length;
+  c.textContent=`已答 ${n} / 5`; quizNav.appendChild(c);
+}
+function renderQuiz(){
+  const q=QUIZ[qState.cur];
+  buildQuizNav();
+  qStem.textContent=q.stem;
+  qOpts.innerHTML='';
+  q.options.forEach(([k,t])=>{
+    const b=document.createElement('button');
+    b.className='opt';
+    b.innerHTML=`<span class="ab">${k}</span><span>${t}</span>`;
+    b.addEventListener('click',()=>answerOpt(k,b));
+    qOpts.appendChild(b);
+  });
+  qAna.style.maxHeight='0';
+  if(qState.answered[qState.cur]!==undefined)
+    revealAnswered(qState.answered[qState.cur]);
+}
+function revealAnswered(chosen){
+  const q=QUIZ[qState.cur];
+  [...qOpts.children].forEach((b,i)=>{
+    const k=q.options[i][0];
+    if(k===q.answer) b.classList.add('correct');
+    if(k===chosen && chosen!==q.answer) b.classList.add('wrong');
+  });
+  qAnaInner.textContent=(chosen===q.answer?'答对了。':'正确答案是 '+q.answer+'。')+q.analysis;
+  qAna.style.maxHeight='260px';
+}
+function answerOpt(k){
+  if(qState.answered[qState.cur]!==undefined) return;
+  qState.answered[qState.cur]=k;
+  revealAnswered(k);
+  buildQuizNav();
+}
+document.getElementById('demoBtn').addEventListener('click',()=>QUIZ[qState.cur].demo());
+renderQuiz();
+
+/* ================= 实验记录 ================= */
+let recRows=[];
+const recBody=document.querySelector('#recTable tbody');
+const recEmpty=document.getElementById('recEmpty');
+function natureText(){
+  if(ph.atF) return '不成像';
+  let size;
+  if(ph.equal) size='等大';
+  else size=ph.u<2*state.f?'放大':'缩小';
+  return (ph.virtual?'正立':'倒立')+' '+size+' '+(ph.virtual?'虚像':'实像');
+}
+function syncRecEmpty(){
+  const empty=recRows.length===0;
+  recEmpty.style.display=empty?'block':'none';
+  document.getElementById('recTable').style.display=empty?'none':'table';
+}
+document.getElementById('recAdd').addEventListener('click',()=>{
+  if(ph.atF){ showToast('u = f 不成像，没法记 v'); return; }
+  if(!ph.virtual && Math.abs(ph.xS-ph.v)>0.6){
+    showToast('先把光屏移到像最清楚的位置'); return;
+  }
+  const vText=ph.virtual?'接不到':ph.v.toFixed(1);
+  recRows.push({f:state.f,u:ph.u.toFixed(1),v:vText,nature:natureText()});
+  const tr=document.createElement('tr');
+  tr.className='recNew';
+  tr.innerHTML=`<td>${recRows.length}</td><td>${state.f}</td><td>${ph.u.toFixed(1)}</td><td>${vText}</td><td>${natureText()}</td>`;
+  recBody.appendChild(tr);
+  syncRecEmpty();
+});
+document.getElementById('recClear').addEventListener('click',()=>{
+  recRows=[]; recBody.innerHTML=''; syncRecEmpty();
+});
+syncRecEmpty();
+
+/* ================= 位置同步与火焰摇曳 ================= */
+function syncPositions(now){
+  candleG.position.set(ph.xC,AX,0);
+  standC.position.x=ph.xC;
+  screenG.position.x=ph.xS;
+  standS.position.x=ph.xS;
+  candleProxy.position.set(ph.xC,AX,0);
+  screenProxy.position.set(ph.xS,AX,0);
+  const s=1+0.05*Math.sin(now*0.013)+0.03*Math.sin(now*0.031)+0.015*Math.sin(now*0.07);
+  flameG.scale.set(1/s,s,1/s);
+  flameG.rotation.z=0.04*Math.sin(now*0.004);
+  flameLight.position.set(ph.xC,AX+flameTipRel(),0);
+  flameLight.intensity=26+4*Math.sin(now*0.02)+2*Math.sin(now*0.053);
+}
+
+/* ================= HTML 标签投影 ================= */
+const labEls={
+  candle:document.getElementById('labCandle'),
+  lens:document.getElementById('labLens'),
+  screen:document.getElementById('labScreen'),
+  f1:document.getElementById('labF1'), f2:document.getElementById('labF2'),
+  f3:document.getElementById('labF3'), f4:document.getElementById('labF4'),
+  ghost:document.getElementById('labGhost')
+};
+function placeLabel(el,x,y,z){
+  const v=new THREE.Vector3(x,y,z);
+  v.project(camera);
+  if(v.z>1){ el.style.opacity=0; return; }
+  el.style.opacity=1;
+  let px=(v.x*0.5+0.5)*RW, py=(-v.y*0.5+0.5)*RH;
+  px=Math.max(34,Math.min(RW-34,px));
+  py=Math.max(18,Math.min(RH-8,py));
+  el.style.left=px+'px'; el.style.top=py+'px';
+}
+function updateLabels(){
+  const hide=state.view==='side';
+  document.getElementById('labelLayer').style.visibility=hide?'hidden':'';
+  if(hide) return;
+  placeLabel(labEls.candle,ph.xC,AX+flameTipRel()+3.2,0);
+  placeLabel(labEls.lens,0,AX+6.6,0);
+  placeLabel(labEls.screen,ph.xS,AX+14.6,0);
+  const fxs=[[-state.f,labEls.f1],[-2*state.f,labEls.f2],[state.f,labEls.f3],[2*state.f,labEls.f4]];
+  for(const [x,el] of fxs){
+    if(Math.abs(x)>=52){ el.style.opacity=0; continue; }
+    placeLabel(el,x,0.6,-4.6);
+  }
+  if(ghostCandle.visible){
+    const ghostTip=ph.m*(-8.78+state.waxLen+0.15+3.2);
+    placeLabel(labEls.ghost,ph.v,AX+ghostTip+2,0);
+  }else labEls.ghost.style.opacity=0;
+}
+
+/* ================= 读数滚动 ================= */
+let dU=25,dV=16.6667,dM=0.6667;
+const uNum=document.getElementById('uNum'), vNum=document.getElementById('vNum'), mNum=document.getElementById('mNum');
+function updateReadout(){
+  dU+=(ph.u-dU)*0.18;
+  if(!ph.atF){ dV+=(ph.v-dV)*0.18; dM+=(ph.m-dM)*0.18; }
+  uNum.textContent=dU.toFixed(1);
+  if(ph.atF){ vNum.textContent='∞'; mNum.textContent='—'; }
+  else if(ph.virtual){ vNum.textContent='−'+Math.abs(dV).toFixed(1); mNum.textContent=dM.toFixed(2); }
+  else { vNum.textContent=dV.toFixed(1); mNum.textContent=dM.toFixed(2); }
+}
+
+/* ================= 性质标签与用途 ================= */
+const natureTags=document.getElementById('natureTags');
+const usage=document.getElementById('usage');
+let caseKey='';
+function updateNature(){
+  let key, tags, grayLast=false, use;
+  if(ph.atF){
+    key='F'; tags=['不成像']; grayLast=true;
+    use='<b>u = f</b>　折射后是平行光，光屏上只有一片光斑';
+  }else if(ph.virtual){
+    key='V'; tags=['正立','放大','虚像'];
+    use='放大镜　虚像和蜡烛在同一侧，光屏接不到，要从光屏一侧透过透镜看';
+  }else if(ph.equal){
+    key='E'; tags=['倒立','等大','实像'];
+    use='<b>u = v = 2f</b>　等大，可以用来测焦距';
+  }else if(ph.u>2*state.f){
+    key='C'; tags=['倒立','缩小','实像'];
+    use='照相机　<b>u > 2f</b>，像在 f 与 2f 之间';
+  }else{
+    key='P'; tags=['倒立','放大','实像'];
+    use='投影仪　<b>f < u < 2f</b>，像在 2f 以外';
+  }
+  if(key===caseKey) return;
+  caseKey=key;
+  natureTags.innerHTML='';
+  tags.forEach((t,i)=>{
+    const d=document.createElement('div');
+    d.className='ntag'+(grayLast?' gray':'');
+    d.textContent=t;
+    d.style.transform='perspective(300px) rotateX(70deg)';
+    natureTags.appendChild(d);
+    setTimeout(()=>{
+      d.style.transition='transform .55s var(--ease)';
+      d.style.transform='perspective(300px) rotateX(0)';
+    },i*60);
+  });
+  usage.innerHTML=use;
+}
+
+/* ================= 状态胶囊 ================= */
+const statusPill=document.getElementById('statusPill');
+const statusDot=document.getElementById('statusDot');
+const statusText=document.getElementById('statusText');
+function updateStatus(){
+  let text, mode='idle';
+  if(state.view==='side'){
+    text='透过透镜：正立、放大的虚像';
+  }else if(ph.atF){
+    text='光屏上只有一片光斑'; mode='warn';
+  }else if(ph.virtual){
+    text='光屏上接不到像（虚像）'; mode='warn';
+  }else if(50+ph.v>100){
+    text='像距太大，光屏放不下'; mode='warn';
+  }else if(Math.abs(ph.xS-ph.v)<=0.6){
+    text='光屏上：清晰的像'+(state.baffle>0.5?'，变暗了':''); mode='ok';
+  }else{
+    text='像是模糊的，光屏往'+(ph.xS>ph.v?'左':'右')+'移'; mode='warn';
+  }
+  statusText.textContent=text;
+  statusPill.classList.toggle('warn',mode==='warn');
+  statusDot.className=mode==='ok'?'green':'';
+}
+
+/* ================= 主循环 ================= */
+function frame(){
+  const now=performance.now();
+  refreshPhysics();
+  runTweens(now);
+  updateWax();
+  updateBaffle();
+  syncPositions(now);
+  updatePegs();
+  updateGhost();
+  updateTrack();
+  checkRayRebuild(now);
+  updateScreen();
+  const dp=state.growing?easeOutCubic(Math.min(1,(now-state.rayGrowStart)/900)):1;
+  drawRayDiagram(dp);
+  updateLabels();
+  updateReadout();
+  updateNature();
+  updateStatus();
+  updateSideOverlay();
+  controls.update();
+  renderer.render(scene,camera);
+  requestAnimationFrame(frame);
+}
+
+/* ================= 开场动画 ================= */
+camera.position.set(-36,19,16);
+controls.target.set(-25,15,0);
+cameraTweening=true;
+onResize();
+lastSig=raySignature();
+rayRoot.visible=false;
+setTimeout(()=>flyCamera(frontPosEff,FRONT_TGT,2600),350);
+setTimeout(()=>document.getElementById('titleBlock').classList.add('ready'),900);
+setTimeout(()=>document.getElementById('readout').classList.add('ready'),1050);
+setTimeout(()=>document.getElementById('rightPanel').classList.add('ready'),1150);
+setTimeout(()=>document.getElementById('miniWin').classList.add('ready'),1200);
+setTimeout(()=>document.getElementById('console').classList.add('ready'),1250);
+setTimeout(()=>document.getElementById('viewCaps').classList.add('ready'),1300);
+setTimeout(()=>{ rayRoot.visible=true; startGrow(); },1700);
+frame();
+</script>
+</body>
+</html>
